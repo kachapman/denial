@@ -440,7 +440,11 @@ fn unavailable_backoff_is_bounded() {
     assert_eq!(unavailable_retry(1), Duration::ZERO);
     assert_eq!(unavailable_retry(2), Duration::from_secs(1));
     assert_eq!(unavailable_retry(3), Duration::from_secs(2));
-    assert_eq!(unavailable_retry(7), MAX_UNAVAILABLE_RETRY);
+    // Doubles to the ceiling, then stays: a host with no reader settles to
+    // one attempt per MAX_UNAVAILABLE_RETRY rather than polling twice a minute.
+    assert_eq!(unavailable_retry(7), Duration::from_secs(32));
+    assert_eq!(unavailable_retry(10), Duration::from_secs(256));
+    assert_eq!(unavailable_retry(11), MAX_UNAVAILABLE_RETRY);
     assert_eq!(unavailable_retry(u32::MAX), MAX_UNAVAILABLE_RETRY);
     assert_eq!(cooldown_for(1), Duration::from_millis(750));
     assert_eq!(cooldown_for(u32::MAX), Duration::from_secs(30));

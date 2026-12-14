@@ -21,7 +21,14 @@ const MANAGER: &str = "/net/reactivated/Fprint/Manager";
 const DEVICE_INTERFACE: &str = "net.reactivated.Fprint.Device";
 #[cfg(test)]
 const CALL_TIMEOUT: Duration = Duration::from_secs(3);
-const MAX_UNAVAILABLE_RETRY: Duration = Duration::from_secs(30);
+/// How long a host with no usable reader waits between attempts.
+///
+/// The backoff below grows by doubling, so a host that has no fingerprint
+/// sensor at all reaches this ceiling after a handful of attempts and then
+/// asks that rarely. A shorter ceiling (30 s) kept such a host polling twice
+/// a minute for as long as the session stayed locked: on the OnePlus Pad 4,
+/// which has no reader, that was ~1300 fprintd activations per boot.
+const MAX_UNAVAILABLE_RETRY: Duration = Duration::from_secs(300);
 const WAKE_SETTLE_DELAY: Duration = Duration::ZERO;
 /// A reader that listened this long before failing worked; it was the scan.
 const HEALTHY_ARMED: Duration = Duration::from_millis(500);
@@ -523,11 +530,13 @@ pub(crate) fn sensor_profile() -> Option<(Option<String>, [f64; 4])> {
 fn unavailable_retry(attempts: u32) -> Duration {
     // The first attempt can precede logind/PolicyKit session activation.
     // Recover promptly from startup races without continuously polling hosts
-    // that have no usable reader.
+    // that have no usable reader: the backoff doubles to MAX_UNAVAILABLE_RETRY
+    // and stays there, so a sensorless host settles to one attempt every five
+    // minutes instead of two a minute.
     if attempts <= 1 {
         return Duration::ZERO;
     }
-    Duration::from_secs(1u64 << attempts.saturating_sub(2).min(5)).min(MAX_UNAVAILABLE_RETRY)
+    Duration::from_secs(1u64 << attempts.saturating_sub(2).min(9)).min(MAX_UNAVAILABLE_RETRY)
 }
 
 fn publish_no_match(shared: &SharedAuthentication, epoch: u64) {
