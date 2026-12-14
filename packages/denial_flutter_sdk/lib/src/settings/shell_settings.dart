@@ -808,7 +808,13 @@ class ShellPowerSettings {
     this.idleDpmsTimeoutSeconds = 15 * 60,
     this.idleSuspendEnabled = false,
     this.idleSuspendTimeoutSeconds = 30 * 60,
-    this.suspendMode = SuspendMode.deep,
+    // Let the kernel pick. The selection is written to /sys/power/mem_sleep by
+    // denial-suspend-mode before every suspend, and a mode the kernel does not
+    // resume from reliably leaves the device unresponsive: on the OnePlus Pad 4
+    // "deep" rebooted the tablet outright. A host whose kernel resumes from a
+    // particular mode can select it in Settings; the default never overrides
+    // what the kernel already chose.
+    this.suspendMode = SuspendMode.systemDefault,
     this.idleSleep = IdleSleep.suspend,
     this.onBattery = const ShellBatteryIdleSettings(),
     this.screenOffLockDelaySeconds = 0,
